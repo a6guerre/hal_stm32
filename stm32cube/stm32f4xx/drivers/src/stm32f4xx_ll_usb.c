@@ -41,7 +41,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "stm32f4xx_hal.h"
 #include <zephyr/kernel.h>
-#include <zephyr/sys/printk.h>
 
 /** @addtogroup STM32F4xx_LL_USB_DRIVER
   * @{
@@ -256,28 +255,13 @@ HAL_StatusTypeDef USB_SetCurrentMode(USB_OTG_GlobalTypeDef *USBx, USB_OTG_ModeTy
 
   if (mode == USB_HOST_MODE)
   {
-    /* Temporary trace: reuse the mode read and defer UART until polling ends. */
-    uint32_t samples[(HAL_USB_CURRENT_MODE_MAX_DELAY_MS + 9U) / 10U];
-    uint32_t count = 0U;
-    uint32_t cmod;
-    uint32_t start = k_uptime_get_32();
     USBx->GUSBCFG |= USB_OTG_GUSBCFG_FHMOD;
 
     do
     {
       k_busy_wait(10000U);
       ms += 10U;
-      cmod = USB_GetMode(USBx);
-      samples[count++] = ((k_uptime_get_32() - start) << 1) | cmod;
-    } while ((cmod != (uint32_t)USB_HOST_MODE) && (ms < HAL_USB_CURRENT_MODE_MAX_DELAY_MS));
-
-    for (uint32_t i = 0U; i < count; i++)
-    {
-      printk("CMOD poll %u: elapsed=%u ms CMOD=%u\n",
-             i + 1U, samples[i] >> 1, samples[i] & 1U);
-    }
-    printk("USB_SetCurrentMode: HAL counter=%u ms, result=%s\n", ms,
-           ms == HAL_USB_CURRENT_MODE_MAX_DELAY_MS ? "HAL_ERROR" : "HAL_OK");
+    } while ((USB_GetMode(USBx) != (uint32_t)USB_HOST_MODE) && (ms < HAL_USB_CURRENT_MODE_MAX_DELAY_MS));
   }
   else if (mode == USB_DEVICE_MODE)
   {
